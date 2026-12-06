@@ -1,0 +1,4 @@
+/loaner
+*.exe
+/dist
+*.log
