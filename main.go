@@ -1,17 +1,15 @@
 package main
 
 import (
-	"crypto/rand"
 	"crypto/tls"
 	"embed"
-	"encoding/base32"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 const phonePort = 47801
@@ -21,21 +19,26 @@ var webFiles embed.FS
 
 func main() {
 	dir := dataDir()
+	logTo(dir)
+	ip := bestLanAddr()
 	cert, err := loadCert(dir, lanAddrs())
 	if err != nil {
 		log.Fatal("cert: ", err)
 	}
 	token := loadToken(dir)
+	app := newApp(dir, fmt.Sprintf("https://%s:%d/phone.html?k=%s", ip, phonePort, token), token)
+	go app.pump()
+
 	sub, _ := fs.Sub(webFiles, "web")
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServer(http.FS(sub)))
-	mux.HandleFunc("/ws", phoneSocket(token))
+	mux.HandleFunc("/ws", app.servePhone)
 	srv := &http.Server{
 		Addr:      fmt.Sprintf(":%d", phonePort),
 		Handler:   mux,
 		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}},
 	}
-	log.Printf("open https://%s:%d/phone.html?k=%s on your phone", bestLanAddr(), phonePort, token)
+	log.Println("open", app.url, "on your phone")
 	log.Fatal(srv.ListenAndServeTLS("", ""))
 }
 
@@ -49,14 +52,10 @@ func dataDir() string {
 	return dir
 }
 
-func loadToken(dir string) string {
-	path := filepath.Join(dir, "token")
-	if b, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(b))) >= 8 {
-		return strings.TrimSpace(string(b))
+func logTo(dir string) {
+	f, err := os.Create(filepath.Join(dir, "loaner.log"))
+	if err != nil {
+		return
 	}
-	raw := make([]byte, 10)
-	rand.Read(raw)
-	token := strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw))
-	os.WriteFile(path, []byte(token), 0o600)
-	return token
+	log.SetOutput(io.MultiWriter(os.Stderr, f))
 }

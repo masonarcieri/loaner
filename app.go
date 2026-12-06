@@ -1,0 +1,221 @@
+package main
+
+import (
+	"crypto/rand"
+	_ "embed"
+	"encoding/base32"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+type phoneInfo struct {
+	Device string    `json:"device"`
+	Facing string    `json:"facing"`
+	Since  time.Time `json:"since"`
+	Paused bool      `json:"paused"`
+}
+
+type state struct {
+	PC        string     `json:"pc"`
+	URL       string     `json:"url"`
+	Supported bool       `json:"supported"`
+	Problem   string     `json:"problem"`
+	Phone     *phoneInfo `json:"phone"`
+	InUse     bool       `json:"inUse"`
+	FPS       float64    `json:"fps"`
+	Fit       string     `json:"fit"`
+}
+
+type App struct {
+	dir   string
+	token string
+	url   string
+	pc    string
+
+	mu         sync.Mutex
+	cam        *camera
+	camTried   time.Time
+	camProblem string
+	fit        string
+	phone      *phoneConn
+	info       *phoneInfo
+	fps        float64
+	inUse      bool
+	latest     []byte
+
+	frames   chan []byte
+	watchers map[chan struct{}]struct{}
+}
+
+func newApp(dir, url, token string) *App {
+	host, _ := os.Hostname()
+	a := &App{
+		dir:      dir,
+		token:    token,
+		url:      url,
+		pc:       host,
+		fit:      "fit",
+		frames:   make(chan []byte, 1),
+		watchers: map[chan struct{}]struct{}{},
+	}
+	if err := placeCamDLL(dir); err != nil {
+		log.Println("couldn't write camera dll:", err)
+	}
+	return a
+}
+
+func loadToken(dir string) string {
+	path := filepath.Join(dir, "token")
+	if b, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(b))) >= 8 {
+		return strings.TrimSpace(string(b))
+	}
+	raw := make([]byte, 10)
+	rand.Read(raw)
+	token := strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw))
+	os.WriteFile(path, []byte(token), 0o600)
+	return token
+}
+
+func (a *App) snapshot() state {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := state{
+		PC:        a.pc,
+		URL:       a.url,
+		Supported: camSupported(),
+		Problem:   a.camProblem,
+		InUse:     a.inUse,
+		FPS:       a.fps,
+		Fit:       a.fit,
+	}
+	if a.info != nil {
+		info := *a.info
+		s.Phone = &info
+	}
+	return s
+}
+
+func (a *App) watch() chan struct{} {
+	ch := make(chan struct{}, 1)
+	a.mu.Lock()
+	a.watchers[ch] = struct{}{}
+	a.mu.Unlock()
+	return ch
+}
+
+func (a *App) unwatch(ch chan struct{}) {
+	a.mu.Lock()
+	delete(a.watchers, ch)
+	a.mu.Unlock()
+}
+
+func (a *App) notify() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for ch := range a.watchers {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (a *App) pushFrame(data []byte) {
+	a.mu.Lock()
+	a.latest = data
+	a.mu.Unlock()
+	select {
+	case a.frames <- data:
+	default:
+		select {
+		case <-a.frames:
+		default:
+		}
+		a.frames <- data
+	}
+}
+
+func (a *App) latestJPEG() []byte {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.latest
+}
+
+func (a *App) pump() {
+	conv := newConverter()
+	tick := time.NewTicker(200 * time.Millisecond)
+	defer tick.Stop()
+	count, window := 0, time.Now()
+	for {
+		select {
+		case data := <-a.frames:
+			bgr, err := conv.fromJPEG(data)
+			if err != nil {
+				continue
+			}
+			a.send(bgr)
+			count++
+		case <-tick.C:
+			if since := time.Since(window); since >= time.Second {
+				a.setFPS(float64(count) / since.Seconds())
+				count, window = 0, time.Now()
+			}
+		}
+	}
+}
+
+func (a *App) send(bgr []byte) {
+	cam := a.camera()
+	if cam == nil {
+		return
+	}
+	cam.Send(bgr)
+	inUse := cam.InUse()
+	a.mu.Lock()
+	changed := inUse != a.inUse
+	a.inUse = inUse
+	a.mu.Unlock()
+	if changed {
+		a.notify()
+	}
+}
+
+func (a *App) camera() *camera {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.cam != nil || !camSupported() || time.Since(a.camTried) < 3*time.Second {
+		return a.cam
+	}
+	a.camTried = time.Now()
+	cam, err := openCamera(a.dir)
+	if err != nil {
+		a.camProblem = err.Error()
+		return nil
+	}
+	a.cam, a.camProblem = cam, ""
+	return cam
+}
+
+func (a *App) setFPS(fps float64) {
+	a.mu.Lock()
+	changed := fmt.Sprintf("%.0f", fps) != fmt.Sprintf("%.0f", a.fps)
+	a.fps = fps
+	a.mu.Unlock()
+	if changed {
+		a.notify()
+	}
+}
+
+func (a *App) shutdown() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.cam != nil {
+		a.cam.Close()
+		a.cam = nil
+	}
+}
