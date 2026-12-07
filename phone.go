@@ -95,7 +95,8 @@ func (a *App) attach(p *phoneConn) {
 	a.info = &phoneInfo{Device: "phone", Since: time.Now()}
 	a.mu.Unlock()
 	if old != nil {
-		old.cancel()
+		old.post(map[string]string{"t": "replaced"})
+		time.AfterFunc(300*time.Millisecond, old.cancel)
 	}
 	log.Println("phone connected")
 	a.notify()

@@ -2,12 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
 <title>loaner</title>
+<link rel="stylesheet" href="/static/phone.css">
 </head>
 <body>
-<button id="lend" type="button">start</button>
-<video id="video" playsinline muted autoplay></video>
+<main class="start" id="start">
+  <h1>Camera for <span id="pcName">this PC</span></h1>
+  <p id="note">This phone shows up on your PC as a webcam called loaner. Keep this page open while you're on camera.</p>
+  <button class="go" id="lend" type="button">
+    <svg><use href="/static/icons.svg#start"/></svg>
+    <span id="lendText">Start camera</span>
+  </button>
+  <p class="small">Nothing leaves your Wi-Fi.</p>
+</main>
+
+<section class="live" id="live" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <p class="pill" id="pill"><i></i><span id="pillText">Live</span></p>
+  <p class="turn" id="turn" hidden>Turn sideways to fill the frame</p>
+  <nav class="bar">
+    <button class="stop" id="return" type="button">Stop</button>
+  </nav>
+</section>
+
 <canvas id="canvas" width="1280" height="720" hidden></canvas>
 <script src="/static/phone.js"></script>
 </body>
