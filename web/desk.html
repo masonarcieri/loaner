@@ -11,7 +11,9 @@
 <main id="main">
   <div class="infobar" id="bar" hidden>
     <svg class="infobar-icon" id="barIcon"><use href="/static/icons.svg#info"/></svg>
+    <span class="ring" id="barRing" hidden></span>
     <p class="infobar-text"><strong id="barTitle"></strong> <span id="barText"></span></p>
+    <button class="btn accent" id="install" type="button" hidden>Add camera</button>
   </div>
 
   <section class="hero" id="hero">
@@ -48,12 +50,36 @@
     </div>
   </div>
 
+  <h2>Settings</h2>
+  <div class="group">
+    <div class="row tall" id="camRow" hidden>
+      <svg class="row-icon"><use href="/static/icons.svg#camera"/></svg>
+      <span class="row-label">Virtual camera<small>Shows up as &ldquo;loaner&rdquo; in your apps</small></span>
+      <button class="btn" id="remove" type="button">Remove</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span class="caption">Closing this window keeps loaner running.</span>
+    <button class="btn" id="quit" type="button">Quit loaner</button>
+  </footer>
 </main>
 
 <section class="gone" id="gone" hidden>
   <h1>loaner isn't running</h1>
   <p id="goneText">Open it again from the Start menu or the folder you downloaded it to.</p>
 </section>
+
+<dialog class="dialog" id="removeDialog">
+  <form method="dialog">
+    <h1>Remove the loaner camera?</h1>
+    <p>Apps won't see it anymore. You can add it back any time.</p>
+    <div class="dialog-buttons">
+      <button class="btn accent" value="remove">Remove</button>
+      <button class="btn" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="/static/desk.js"></script>
 </body>

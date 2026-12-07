@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"rsc.io/qr"
@@ -48,6 +50,7 @@ func (a *App) deskHandler() http.Handler {
 	mux.HandleFunc("/events", a.events)
 	mux.HandleFunc("/preview.mjpg", a.preview)
 	mux.HandleFunc("/qr.svg", a.qr)
+	mux.HandleFunc("/api/", a.api)
 	return mux
 }
 
@@ -122,6 +125,31 @@ func (a *App) qr(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Write(svg)
+}
+
+func (a *App) api(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost || r.Header.Get("X-Loaner") != "1" {
+		http.Error(w, "nope", http.StatusForbidden)
+		return
+	}
+	switch strings.TrimPrefix(r.URL.Path, "/api/") {
+	case "install":
+		go a.install(true)
+	case "uninstall":
+		go a.install(false)
+	case "quit":
+		w.WriteHeader(http.StatusNoContent)
+		go func() {
+			time.Sleep(200 * time.Millisecond)
+			a.shutdown()
+			os.Exit(0)
+		}()
+		return
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func qrSVG(text string) ([]byte, error) {

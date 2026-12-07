@@ -2,19 +2,32 @@ const $ = (id) => document.getElementById(id)
 
 let showQR = false
 let wasConnected = false
+let quitting = false
 let last = null
 
-function bar(kind, title, text) {
+function post(path, body) {
+  return fetch(path, {
+    method: "POST",
+    headers: { "X-Loaner": "1", "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+}
+
+function bar(kind, title, text, button) {
   const el = $("bar")
   if (!kind) {
     el.hidden = true
     return
   }
   el.hidden = false
-  el.className = "infobar " + kind
+  el.className = "infobar " + (kind === "busy" ? "" : kind)
+  $("barIcon").hidden = kind === "busy"
+  $("barRing").hidden = kind !== "busy"
   $("barIcon").firstElementChild.setAttribute("href", "/static/icons.svg#" + (kind === "bad" ? "error" : kind === "good" ? "ok" : "info"))
   $("barTitle").textContent = title
   $("barText").textContent = text
+  $("install").hidden = !button
+  if (button) $("install").textContent = button
 }
 
 function hero(title, text) {
@@ -59,8 +72,13 @@ function render(s) {
   value("picture", !connected ? "Waiting for a phone" : phone.paused ? "Paused" : `1280 × 720 · ${Math.round(s.fps)} fps`)
   value("inUse", s.inUse ? "An app is using it" : "Not in use", s.inUse)
 
+  $("camRow").hidden = !s.supported || !s.installed
+  $("install").disabled = s.installing
+
   if (!s.supported) bar("info", "Test mode.", "The virtual camera only works on Windows. Everything else runs so you can try it.")
-  else if (s.problem) bar("bad", "Something went wrong.", s.problem)
+  else if (s.installing) bar("busy", "Waiting for Windows.", "Click Yes on the permission prompt.")
+  else if (s.problem) bar("bad", "Something went wrong.", s.problem, s.installed ? "" : "Try again")
+  else if (!s.installed) bar("info", "Add the camera.", "loaner needs to add a camera to Windows once. Windows will ask for permission.", "Add camera")
   else bar(null)
 }
 
@@ -72,15 +90,33 @@ function gone(text) {
 
 const events = new EventSource("/events")
 events.onmessage = (e) => render(JSON.parse(e.data))
-events.onerror = () => gone()
+events.onerror = () => {
+  if (quitting) {
+    events.close()
+    return gone("You can close this window.")
+  }
+  gone()
+}
 
 fetch("/qr.svg")
   .then((r) => r.text())
   .then((svg) => ($("qr").innerHTML = svg))
 
+$("install").onclick = () => post("/api/install")
+$("remove").onclick = () => $("removeDialog").showModal()
+$("removeDialog").onclose = () => {
+  if ($("removeDialog").returnValue === "remove") post("/api/uninstall")
+}
 $("swap").onclick = () => {
   showQR = !showQR
   wasConnected = true
   if (last) render(last)
 }
 $("copy").onclick = () => navigator.clipboard.writeText($("url").textContent)
+$("quit").onclick = () => {
+  quitting = true
+  post("/api/quit").then(() => {
+    document.querySelector("#gone h1").textContent = "loaner has quit"
+    gone("You can close this window.")
+  })
+}

@@ -21,8 +21,17 @@ const (
 )
 
 func main() {
+	register := flag.String("register", "", "")
+	unregister := flag.String("unregister", "", "")
 	quiet := flag.Bool("quiet", false, "don't open the window")
 	flag.Parse()
+
+	if *register != "" {
+		os.Exit(runRegister(*register, true))
+	}
+	if *unregister != "" {
+		os.Exit(runRegister(*unregister, false))
+	}
 
 	dir := dataDir()
 	logTo(dir)

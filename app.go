@@ -21,14 +21,16 @@ type phoneInfo struct {
 }
 
 type state struct {
-	PC        string     `json:"pc"`
-	URL       string     `json:"url"`
-	Supported bool       `json:"supported"`
-	Problem   string     `json:"problem"`
-	Phone     *phoneInfo `json:"phone"`
-	InUse     bool       `json:"inUse"`
-	FPS       float64    `json:"fps"`
-	Fit       string     `json:"fit"`
+	PC         string     `json:"pc"`
+	URL        string     `json:"url"`
+	Supported  bool       `json:"supported"`
+	Installed  bool       `json:"installed"`
+	Installing bool       `json:"installing"`
+	Problem    string     `json:"problem"`
+	Phone      *phoneInfo `json:"phone"`
+	InUse      bool       `json:"inUse"`
+	FPS        float64    `json:"fps"`
+	Fit        string     `json:"fit"`
 }
 
 type App struct {
@@ -40,6 +42,9 @@ type App struct {
 	mu         sync.Mutex
 	cam        *camera
 	camTried   time.Time
+	installed  bool
+	installing bool
+	problem    string
 	camProblem string
 	fit        string
 	phone      *phoneConn
@@ -66,6 +71,7 @@ func newApp(dir, url, token string) *App {
 	if err := placeCamDLL(dir); err != nil {
 		log.Println("couldn't write camera dll:", err)
 	}
+	a.installed = camInstalled(dir)
 	return a
 }
 
@@ -85,13 +91,18 @@ func (a *App) snapshot() state {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	s := state{
-		PC:        a.pc,
-		URL:       a.url,
-		Supported: camSupported(),
-		Problem:   a.camProblem,
-		InUse:     a.inUse,
-		FPS:       a.fps,
-		Fit:       a.fit,
+		PC:         a.pc,
+		URL:        a.url,
+		Supported:  camSupported(),
+		Installed:  a.installed,
+		Installing: a.installing,
+		Problem:    a.problem,
+		InUse:      a.inUse,
+		FPS:        a.fps,
+		Fit:        a.fit,
+	}
+	if s.Problem == "" && a.installed {
+		s.Problem = a.camProblem
 	}
 	if a.info != nil {
 		info := *a.info
@@ -209,6 +220,39 @@ func (a *App) setFPS(fps float64) {
 	if changed {
 		a.notify()
 	}
+}
+
+func (a *App) install(add bool) {
+	a.mu.Lock()
+	if a.installing {
+		a.mu.Unlock()
+		return
+	}
+	a.installing, a.problem = true, ""
+	a.mu.Unlock()
+	a.notify()
+
+	err := installCamera(a.dir, add)
+	if err == nil {
+		deadline := time.Now().Add(90 * time.Second)
+		for time.Now().Before(deadline) && camInstalled(a.dir) != add {
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+
+	a.mu.Lock()
+	a.installing = false
+	a.installed = camInstalled(a.dir)
+	switch {
+	case declined(err):
+		a.problem = "Windows didn't get permission to change the camera."
+	case err != nil:
+		a.problem = "Couldn't change the camera: " + err.Error()
+	case a.installed != add:
+		a.problem = "Windows didn't finish setting up the camera."
+	}
+	a.mu.Unlock()
+	a.notify()
 }
 
 func (a *App) shutdown() {
