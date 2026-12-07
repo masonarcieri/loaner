@@ -46,6 +46,7 @@ function render(s) {
   $("swap").hidden = !connected
   $("swap").textContent = showQR ? "Show picture" : "Show QR code"
   if (live && !$("preview").src) $("preview").src = "/preview.mjpg"
+  if (!live && $("preview").src) $("preview").removeAttribute("src")
   $("url").textContent = s.url
 
   if (!connected) hero("Scan with your phone", "Point your phone's camera at the code. It needs to be on the same Wi-Fi as this PC.")
