@@ -1,5 +1,9 @@
 const $ = (id) => document.getElementById(id)
 
+let showQR = false
+let wasConnected = false
+let last = null
+
 function bar(kind, title, text) {
   const el = $("bar")
   if (!kind) {
@@ -24,13 +28,24 @@ function value(id, text, on) {
 }
 
 function render(s) {
+  last = s
   $("main").hidden = false
   $("gone").hidden = true
 
   const phone = s.phone
   const connected = !!phone
+  if (connected && !wasConnected) showQR = false
+  wasConnected = connected
 
-  $("certNote").hidden = connected
+  const live = connected && !showQR
+  $("hero").classList.toggle("live", live)
+  $("qr").hidden = live
+  $("preview").hidden = !live
+  $("urlBox").hidden = live
+  $("certNote").hidden = live || connected
+  $("swap").hidden = !connected
+  $("swap").textContent = showQR ? "Show picture" : "Show QR code"
+  if (live && !$("preview").src) $("preview").src = "/preview.mjpg"
   $("url").textContent = s.url
 
   if (!connected) hero("Scan with your phone", "Point your phone's camera at the code. It needs to be on the same Wi-Fi as this PC.")
@@ -62,4 +77,9 @@ fetch("/qr.svg")
   .then((r) => r.text())
   .then((svg) => ($("qr").innerHTML = svg))
 
+$("swap").onclick = () => {
+  showQR = !showQR
+  wasConnected = true
+  if (last) render(last)
+}
 $("copy").onclick = () => navigator.clipboard.writeText($("url").textContent)

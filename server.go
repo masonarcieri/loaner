@@ -46,6 +46,7 @@ func (a *App) deskHandler() http.Handler {
 	mux.Handle("/", page("desk.html"))
 	mux.Handle("/static/", staticFiles())
 	mux.HandleFunc("/events", a.events)
+	mux.HandleFunc("/preview.mjpg", a.preview)
 	mux.HandleFunc("/qr.svg", a.qr)
 	return mux
 }
@@ -81,6 +82,35 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 		case <-ch:
 		case <-tick.C:
 		}
+	}
+}
+
+func (a *App) preview(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "no streaming", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+	w.Header().Set("Cache-Control", "no-cache")
+	tick := time.NewTicker(80 * time.Millisecond)
+	defer tick.Stop()
+	var last []byte
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-tick.C:
+		}
+		jpg := a.latestJPEG()
+		if len(jpg) == 0 || (len(last) > 0 && &jpg[0] == &last[0]) {
+			continue
+		}
+		last = jpg
+		fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(jpg))
+		w.Write(jpg)
+		w.Write([]byte("\r\n"))
+		flusher.Flush()
 	}
 }
 

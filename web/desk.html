@@ -16,6 +16,7 @@
 
   <section class="hero" id="hero">
     <div class="qr" id="qr" role="img" aria-label="QR code to open loaner on your phone"></div>
+    <img class="preview" id="preview" alt="Live picture from your phone" hidden>
     <div class="hero-text">
       <h1 id="heroTitle">Scan with your phone</h1>
       <p id="heroText">Point your phone's camera at the code. It needs to be on the same Wi-Fi as this PC.</p>
@@ -24,6 +25,7 @@
         <button class="icon-btn" id="copy" type="button" title="Copy link"><svg><use href="/static/icons.svg#copy"/></svg></button>
       </div>
       <p class="caption" id="certNote">The first time, your phone shows a security warning. That's expected, continue to the site.</p>
+      <button class="link" id="swap" type="button" hidden>Show QR code</button>
     </div>
   </section>
 
