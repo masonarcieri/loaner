@@ -1,0 +1,114 @@
+package main
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"time"
+
+	"rsc.io/qr"
+)
+
+//go:embed web
+var webFiles embed.FS
+
+func staticFiles() http.Handler {
+	sub, _ := fs.Sub(webFiles, "web")
+	files := http.FileServer(http.FS(sub))
+	return http.StripPrefix("/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		files.ServeHTTP(w, r)
+	}))
+}
+
+func page(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := webFiles.ReadFile("web/" + name)
+		if err != nil {
+			http.Error(w, "missing page", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Write(b)
+	}
+}
+
+func (a *App) deskHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/", page("desk.html"))
+	mux.Handle("/static/", staticFiles())
+	mux.HandleFunc("/events", a.events)
+	mux.HandleFunc("/qr.svg", a.qr)
+	return mux
+}
+
+func (a *App) phoneHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/", page("phone.html"))
+	mux.Handle("/static/", staticFiles())
+	mux.HandleFunc("/ws", a.servePhone)
+	return mux
+}
+
+func (a *App) events(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "no streaming", http.StatusInternalServerError)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache")
+	ch := a.watch()
+	defer a.unwatch(ch)
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for {
+		b, _ := json.Marshal(a.snapshot())
+		fmt.Fprintf(w, "data: %s\n\n", b)
+		flusher.Flush()
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ch:
+		case <-tick.C:
+		}
+	}
+}
+
+func (a *App) qr(w http.ResponseWriter, r *http.Request) {
+	svg, err := qrSVG(a.url)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Write(svg)
+}
+
+func qrSVG(text string) ([]byte, error) {
+	code, err := qr.Encode(text, qr.M)
+	if err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	n := code.Size
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 %d %d" shape-rendering="crispEdges"><path fill="#1d1a16" d="`, n+4, n+4)
+	for y := 0; y < n; y++ {
+		for x := 0; x < n; x++ {
+			if code.Black(x, y) {
+				fmt.Fprintf(&b, "M%d %dh1v1h-1z", x, y)
+			}
+		}
+	}
+	b.WriteString(`"/></svg>`)
+	return b.Bytes(), nil
+}

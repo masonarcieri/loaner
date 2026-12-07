@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>loaner</title>
+<link rel="stylesheet" href="/static/desk.css">
+</head>
+<body>
+<main id="main">
+  <div class="infobar" id="bar" hidden>
+    <svg class="infobar-icon" id="barIcon"><use href="/static/icons.svg#info"/></svg>
+    <p class="infobar-text"><strong id="barTitle"></strong> <span id="barText"></span></p>
+  </div>
+
+  <section class="hero" id="hero">
+    <div class="qr" id="qr" role="img" aria-label="QR code to open loaner on your phone"></div>
+    <div class="hero-text">
+      <h1 id="heroTitle">Scan with your phone</h1>
+      <p id="heroText">Point your phone's camera at the code. It needs to be on the same Wi-Fi as this PC.</p>
+      <div class="url" id="urlBox">
+        <code id="url"></code>
+        <button class="icon-btn" id="copy" type="button" title="Copy link"><svg><use href="/static/icons.svg#copy"/></svg></button>
+      </div>
+      <p class="caption" id="certNote">The first time, your phone shows a security warning. That's expected, continue to the site.</p>
+    </div>
+  </section>
+
+  <h2>Status</h2>
+  <div class="group">
+    <div class="row">
+      <svg class="row-icon"><use href="/static/icons.svg#phone"/></svg>
+      <span class="row-label">Phone</span>
+      <span class="row-value" id="phone">Not connected</span>
+    </div>
+    <div class="row">
+      <svg class="row-icon"><use href="/static/icons.svg#video"/></svg>
+      <span class="row-label">Picture</span>
+      <span class="row-value" id="picture">Waiting for a phone</span>
+    </div>
+    <div class="row">
+      <svg class="row-icon"><use href="/static/icons.svg#apps"/></svg>
+      <span class="row-label">In use</span>
+      <span class="row-value" id="inUse">Not in use</span>
+    </div>
+  </div>
+
+</main>
+
+<section class="gone" id="gone" hidden>
+  <h1>loaner isn't running</h1>
+  <p id="goneText">Open it again from the Start menu or the folder you downloaded it to.</p>
+</section>
+
+<script src="/static/desk.js"></script>
+</body>
+</html>

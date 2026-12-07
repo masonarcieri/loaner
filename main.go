@@ -2,44 +2,71 @@ package main
 
 import (
 	"crypto/tls"
-	"embed"
+	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
+	"time"
 )
 
-const phonePort = 47801
-
-//go:embed web
-var webFiles embed.FS
+const (
+	deskPort  = 47800
+	phonePort = 47801
+)
 
 func main() {
+	quiet := flag.Bool("quiet", false, "don't open the window")
+	flag.Parse()
+
 	dir := dataDir()
 	logTo(dir)
+
+	deskURL := fmt.Sprintf("http://127.0.0.1:%d", deskPort)
+	deskLn, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", deskPort))
+	if err != nil {
+		openWindow(deskURL)
+		return
+	}
+
 	ip := bestLanAddr()
 	cert, err := loadCert(dir, lanAddrs())
 	if err != nil {
 		log.Fatal("cert: ", err)
 	}
+	phoneLn, err := tls.Listen("tcp", fmt.Sprintf(":%d", phonePort), &tls.Config{Certificates: []tls.Certificate{cert}})
+	if err != nil {
+		log.Fatal("phone port: ", err)
+	}
+
 	token := loadToken(dir)
-	app := newApp(dir, fmt.Sprintf("https://%s:%d/phone.html?k=%s", ip, phonePort, token), token)
+	app := newApp(dir, fmt.Sprintf("https://%s:%d/?k=%s", ip, phonePort, token), token)
 	go app.pump()
 
-	sub, _ := fs.Sub(webFiles, "web")
-	mux := http.NewServeMux()
-	mux.Handle("/", http.FileServer(http.FS(sub)))
-	mux.HandleFunc("/ws", app.servePhone)
-	srv := &http.Server{
-		Addr:      fmt.Sprintf(":%d", phonePort),
-		Handler:   mux,
-		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}},
+	go serve(deskLn, app.deskHandler())
+	go serve(phoneLn, app.phoneHandler())
+	log.Println("desk", deskURL, "phone", app.url)
+
+	if !*quiet {
+		openWindow(deskURL)
 	}
-	log.Println("open", app.url, "on your phone")
-	log.Fatal(srv.ListenAndServeTLS("", ""))
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	<-stop
+	app.shutdown()
+}
+
+func serve(ln net.Listener, h http.Handler) {
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+		log.Println("server:", err)
+	}
 }
 
 func dataDir() string {
