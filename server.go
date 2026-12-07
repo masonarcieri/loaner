@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -58,8 +59,22 @@ func (a *App) phoneHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", page("phone.html"))
 	mux.Handle("/static/", staticFiles())
+	mux.HandleFunc("/who", a.who)
 	mux.HandleFunc("/ws", a.servePhone)
 	return mux
+}
+
+func (a *App) keyOK(r *http.Request) bool {
+	return subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("k")), []byte(a.token)) == 1
+}
+
+func (a *App) who(w http.ResponseWriter, r *http.Request) {
+	if !a.keyOK(r) {
+		http.Error(w, "old link", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"pc": a.pc})
 }
 
 func (a *App) events(w http.ResponseWriter, r *http.Request) {

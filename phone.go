@@ -38,7 +38,7 @@ func (p *phoneConn) sendConfig(a *App) {
 }
 
 func (a *App) servePhone(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Query().Get("k") != a.token {
+	if !a.keyOK(r) {
 		http.Error(w, "scan the code on your pc again", http.StatusForbidden)
 		return
 	}
