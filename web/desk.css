@@ -24,6 +24,34 @@
   --dialog-foot: #202020;
 }
 
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f3f3f3;
+    --card: #fbfbfb;
+    --card-line: #e5e5e5;
+    --text: rgba(0, 0, 0, .896);
+    --text-2: rgba(0, 0, 0, .606);
+    --text-3: rgba(0, 0, 0, .446);
+    --accent: #005fb8;
+    --accent-hover: #1a6fc0;
+    --on-accent: #ffffff;
+    --control: rgba(255, 255, 255, .7);
+    --control-hover: rgba(249, 249, 249, .5);
+    --control-down: rgba(249, 249, 249, .3);
+    --control-line: rgba(0, 0, 0, .0578);
+    --control-line-2: rgba(0, 0, 0, .1622);
+    --switch-off: rgba(0, 0, 0, .446);
+    --info: rgba(246, 246, 246, .5);
+    --bad: #fde7e9;
+    --bad-icon: #c42b1c;
+    --good: #dff6dd;
+    --good-icon: #0f7b0f;
+    --smoke: rgba(0, 0, 0, .3);
+    --dialog: #ffffff;
+    --dialog-foot: #f3f3f3;
+  }
+}
+
 * { box-sizing: border-box; }
 
 html, body { margin: 0; }

@@ -9,6 +9,18 @@
   --red: #c42b1c;
 }
 
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f3f3f3;
+    --text: rgba(0, 0, 0, .896);
+    --text-2: rgba(0, 0, 0, .606);
+    --text-3: rgba(0, 0, 0, .446);
+    --accent: #005fb8;
+    --on-accent: #ffffff;
+    --bad: #c42b1c;
+  }
+}
+
 * { box-sizing: border-box; }
 
 html, body { margin: 0; height: 100%; }
