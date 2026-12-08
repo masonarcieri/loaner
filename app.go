@@ -13,6 +13,9 @@ import (
 	"time"
 )
 
+//go:embed assets/slate.png
+var slatePNG []byte
+
 type phoneInfo struct {
 	Device string    `json:"device"`
 	Facing string    `json:"facing"`
@@ -38,6 +41,7 @@ type App struct {
 	token string
 	url   string
 	pc    string
+	slate []byte
 
 	mu         sync.Mutex
 	cam        *camera
@@ -72,6 +76,9 @@ func newApp(dir, url, token string) *App {
 		log.Println("couldn't write camera dll:", err)
 	}
 	a.installed = camInstalled(dir)
+	if slate, err := newConverter().fromImage(slatePNG); err == nil {
+		a.slate = slate
+	}
 	return a
 }
 
@@ -161,6 +168,7 @@ func (a *App) pump() {
 	conv := newConverter()
 	tick := time.NewTicker(200 * time.Millisecond)
 	defer tick.Stop()
+	var lastFrame time.Time
 	count, window := 0, time.Now()
 	for {
 		select {
@@ -170,8 +178,12 @@ func (a *App) pump() {
 				continue
 			}
 			a.send(bgr)
+			lastFrame = time.Now()
 			count++
 		case <-tick.C:
+			if time.Since(lastFrame) > time.Second && a.slate != nil {
+				a.send(a.slate)
+			}
 			if since := time.Since(window); since >= time.Second {
 				a.setFPS(float64(count) / since.Seconds())
 				count, window = 0, time.Now()
