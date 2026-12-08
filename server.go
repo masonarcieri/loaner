@@ -156,6 +156,10 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Fit string }
 		json.NewDecoder(r.Body).Decode(&body)
 		a.setFit(body.Fit)
+	case "startup":
+		var body struct{ On bool }
+		json.NewDecoder(r.Body).Decode(&body)
+		a.setStartup(body.On)
 	case "quit":
 		w.WriteHeader(http.StatusNoContent)
 		go func() {

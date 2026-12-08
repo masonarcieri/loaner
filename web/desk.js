@@ -73,6 +73,8 @@ function render(s) {
   value("inUse", s.inUse ? "An app is using it" : "Not in use", s.inUse)
 
   $("fill").checked = s.fit === "fill"
+  $("startupRow").hidden = !s.canStartup
+  $("startup").checked = s.startup
   $("camRow").hidden = !s.supported || !s.installed
   $("install").disabled = s.installing
 
@@ -109,6 +111,7 @@ $("removeDialog").onclose = () => {
   if ($("removeDialog").returnValue === "remove") post("/api/uninstall")
 }
 $("fill").onchange = (e) => post("/api/fit", { fit: e.target.checked ? "fill" : "fit" })
+$("startup").onchange = (e) => post("/api/startup", { on: e.target.checked })
 $("swap").onclick = () => {
   showQR = !showQR
   wasConnected = true

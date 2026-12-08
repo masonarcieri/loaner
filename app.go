@@ -34,6 +34,8 @@ type state struct {
 	InUse      bool       `json:"inUse"`
 	FPS        float64    `json:"fps"`
 	Fit        string     `json:"fit"`
+	Startup    bool       `json:"startup"`
+	CanStartup bool       `json:"canStartup"`
 }
 
 type App struct {
@@ -107,6 +109,8 @@ func (a *App) snapshot() state {
 		InUse:      a.inUse,
 		FPS:        a.fps,
 		Fit:        a.fit,
+		Startup:    startsWithWindows(),
+		CanStartup: camSupported(),
 	}
 	if s.Problem == "" && a.installed {
 		s.Problem = a.camProblem
@@ -277,6 +281,13 @@ func (a *App) setFit(fit string) {
 	a.mu.Unlock()
 	if phone != nil {
 		phone.sendConfig(a)
+	}
+	a.notify()
+}
+
+func (a *App) setStartup(on bool) {
+	if err := startWithWindows(on); err != nil {
+		log.Println("startup:", err)
 	}
 	a.notify()
 }
