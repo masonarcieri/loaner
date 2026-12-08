@@ -267,6 +267,20 @@ func (a *App) install(add bool) {
 	a.notify()
 }
 
+func (a *App) setFit(fit string) {
+	if fit != "fit" && fit != "fill" {
+		return
+	}
+	a.mu.Lock()
+	a.fit = fit
+	phone := a.phone
+	a.mu.Unlock()
+	if phone != nil {
+		phone.sendConfig(a)
+	}
+	a.notify()
+}
+
 func (a *App) shutdown() {
 	a.mu.Lock()
 	defer a.mu.Unlock()

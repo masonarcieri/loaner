@@ -152,6 +152,10 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		go a.install(true)
 	case "uninstall":
 		go a.install(false)
+	case "fit":
+		var body struct{ Fit string }
+		json.NewDecoder(r.Body).Decode(&body)
+		a.setFit(body.Fit)
 	case "quit":
 		w.WriteHeader(http.StatusNoContent)
 		go func() {

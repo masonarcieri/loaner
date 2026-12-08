@@ -72,6 +72,7 @@ function render(s) {
   value("picture", !connected ? "Waiting for a phone" : phone.paused ? "Paused" : `1280 × 720 · ${Math.round(s.fps)} fps`)
   value("inUse", s.inUse ? "An app is using it" : "Not in use", s.inUse)
 
+  $("fill").checked = s.fit === "fill"
   $("camRow").hidden = !s.supported || !s.installed
   $("install").disabled = s.installing
 
@@ -107,6 +108,7 @@ $("remove").onclick = () => $("removeDialog").showModal()
 $("removeDialog").onclose = () => {
   if ($("removeDialog").returnValue === "remove") post("/api/uninstall")
 }
+$("fill").onchange = (e) => post("/api/fit", { fit: e.target.checked ? "fill" : "fit" })
 $("swap").onclick = () => {
   showQR = !showQR
   wasConnected = true
