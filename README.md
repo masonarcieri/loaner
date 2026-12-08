@@ -2,7 +2,7 @@
 
 # loaner
 
-use your phone as a webcam on windows. scan a qr code, tap start, and your phone shows up as a camera called **loaner** in discord, zoom, obs, teams adn your browser.
+use your phone as a webcam on windows. scan a qr code, tap start, and your phone shows up as a camera called **loaner** in discord, zoom, obs, teams and your browser.
 
 no app to install on your phone, no account, and the video never leaves your wifi.
 
