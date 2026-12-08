@@ -11,7 +11,7 @@ import (
 
 func openWindow(url string) {
 	if edge := edgePath(); edge != "" {
-		cmd := exec.Command(edge, "--app="+url, "--window-size=560,820")
+		cmd := exec.Command(edge, "--app="+url, "--window-size=560,900")
 		if cmd.Start() == nil {
 			return
 		}
